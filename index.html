@@ -203,6 +203,26 @@
     generation at 17.5 tok/s — sub-second replies are not possible on this hardware.</p>
   </div>
 
+  <div class="rejected">
+    <h3>Bottlenecks we faced — and how we worked through them</h3>
+    <p>Two cores, no GPU, 12 GB RAM, no swap. That is the whole machine, and
+    every number on this page comes from working inside those limits:</p>
+    <table>
+      <tr><th>Bottleneck</th><th>What we measured</th><th>What we did</th></tr>
+      <tr><td>Only 2 CPU cores</td><td>QAD-Q4_0: 8.46 tok/s at 1 thread, 15.47 at 2, 14.59 at 4 — 2 threads is best, 4 is slower</td><td>Threads fixed at 2; parallel 1</td></tr>
+      <tr><td>Memory bandwidth, not RAM size</td><td>Each token streams ~1.09 GB of weights; best measured ~19.0 GB/s, so the ceiling is 27.3 tok/s — 24 tok/s is not achievable on this VM</td><td>Chose the smallest fast quant (QAD-Q4_0, 1.00 GB) instead of bigger, slower ones</td></tr>
+      <tr><td>Repack Q4_K GEMV dominates decode</td><td>58.4% of decode time, ~52% backend stall waiting on RAM</td><td>Kept repacking on — turning it off made it 22% slower (13.91 → 10.80 tok/s)</td></tr>
+      <tr><td>Cold prompt cache</td><td>First 392-token prompt: 5.79 s cold vs 0.12 s warm</td><td>Cache-reuse 256; warm-cache runs are shown separately, not as the headline</td></tr>
+      <tr><td>Hardware prefetcher already does the job</td><td>Software prefetch +1.5% at best (noise); pipelining P1 −4.6%, P2 −11%</td><td>Rejected both — measured, not assumed</td></tr>
+      <tr><td>T-MAC lookup GEMV</td><td>6.6–8.0× slower than the current path on this ARM chip</td><td>Not ported</td></tr>
+    </table>
+    <p style="margin-top:10px">How we worked: 420+ measured runs on a test port, same 24-prompt
+    tool-call suite and same scorer every time, clean A/B for each change
+    (one variable at a time), failed routes kept in the record instead of
+    hidden. Full tables, configs and per-run detail:
+    <a href="results/benchmarks.md">results/benchmarks.md</a>.</p>
+  </div>
+
   <footer>
     Measured 2–3 Dec 2026 on Oracle Cloud free tier (2 vCPU ARM Neoverse-N1, 12 GB RAM).
     Model: LFM3-1.7B QAD-Q4_0 / Q4_K_M, llama.cpp e6443bd. Full tables, configs and
