@@ -134,31 +134,46 @@
   .page-section.active { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
   .page-section.active { display: block; }
   @media (max-width: 800px) {
-    body { padding: 10px; }
-    .layout { flex-direction: column; gap: 10px; }
+    body { padding: 8px; }
+    .layout { flex-direction: column; gap: 8px; }
     .side-menu { position: static; flex: none; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; height: auto; padding-bottom: 2px; }
     .side-menu .menu-label { display: none; }
-    .side-menu button { width: auto; margin-bottom: 0; white-space: nowrap; flex: 0 0 auto; }
+    .side-menu button { width: auto; margin-bottom: 0; white-space: nowrap; flex: 0 0 auto; font-size: 12px; padding: 6px 8px; }
     main { flex: 1; min-height: 0; }
-    .panels { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .panel { padding: 10px 10px 8px; }
-    .panel h2 { font-size: 14px; }
+    .kicker { font-size: 10px; }
+    .elapsed { font-size: 11px; }
+    .elapsed b { font-size: 20px; }
+    h1 { font-size: 16px; line-height: 1.3; }
+    .sub { font-size: 11px; line-height: 1.45; margin-bottom: 6px; }
+    .controls button, #replay { font-size: 13px; padding: 9px 12px; }
+    .panels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .panel { padding: 8px 8px 6px; min-width: 0; }
+    .panel h2 { font-size: 13px; }
     .panel .tag, .panel .quant, .panel .status { display: none; }
-    .big .num { font-size: 26px; }
-    .big .unit { font-size: 11px; }
-    .tokens { font-size: 11px; }
-    .metrics { grid-template-columns: 1fr; gap: 6px; }
-    .metrics .m b { font-size: 13px; }
+    .big { flex-wrap: wrap; gap: 1px 4px; }
+    .big .num { font-size: clamp(18px, 6vw, 26px); letter-spacing: -.5px; }
+    .big .unit { font-size: 10px; }
+    .tokens { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar { height: 6px; margin: 4px 0 8px; }
+    .metrics { grid-template-columns: 1fr 1fr; gap: 5px 6px; }
+    .metrics .m { min-width: 0; }
+    .metrics .m b { font-size: 12px; }
+    .metrics .m span { font-size: 9px; line-height: 1.25; display: block; }
     .panel pre.live-mini-text { display: none; min-height: 40px; font-size: 11px; padding: 8px; }
     .panel.live-running pre.live-mini-text { display: block; }
-    .panel .live-mini { font-size: 10px; margin-top: 6px; }
-    .panel button { margin-top: 8px; font-size: 12px; padding: 8px 10px; }
+    .panel .live-mini { font-size: 9px; margin-top: 6px; line-height: 1.4; }
+    .panel button { margin-top: 8px; font-size: 12px; padding: 8px 6px; }
     .flow { max-width: 100%; }
     .flow-node { min-width: 0; width: 100%; }
     .story-top { grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .story-num b { font-size: 20px; }
     .story-note { font-size: 12px; }
     footer .foot-extra { display: none; }
+  }
+  @media (max-width: 380px) {
+    .big .num { font-size: 18px; }
+    .metrics { grid-template-columns: 1fr; gap: 4px; }
+    .metrics .m span { display: none; }
   }
   .rejected { margin-top: 12px; }
   .refs h2 { font-size: 15px; margin: 0 0 12px; }
