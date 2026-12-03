@@ -4,7 +4,7 @@
 
 Watch the side-by-side comparison live in your browser — Baseline 12.75 tok/s vs Tuned 17.50 tok/s, replaying a 50-token reply at each measured speed.
 
-**17.5 tokens per second** — LFM3-1.7B, QAD-Q4_0, running on a 2-vCPU ARM CPU with no GPU.
+**17.5 tokens per second** — LFM3 1.7B on Oracle Cloud free tier CPU, QAD-Q4_0, running on a 2-vCPU ARM CPU with no GPU.
 
 I measured how fast Liquid AI's LFM3 runs for real tool-calling work on the smallest
 machine I had: an Oracle Cloud free-tier VM. No GPU, no paid hardware, no cloud
