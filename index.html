@@ -116,10 +116,7 @@
 
   <div class="controls" style="margin-top:0">
     <button id="replay" type="button">▶ Replay demo — 50 tokens (measured)</button>
-    <span class="note">Top demo: replays the measured race — Baseline 12.75 vs Tuned 17.50 tok/s. No model is called.</span>
   </div>
-  <p class="sub">Three boxes, side by side: 1. Baseline, 2. Tuned, 3. Live.</p>
-  <p class="sub">Model: <a href="https://huggingface.co/LiquidAI/LFM3-1.7B">LFM3-1.7B by Liquid AI</a> — 1.73B params, tri-hybrid architecture, LFM Open License v1.0. Reference: <a href="https://docs.liquid.ai/lfm/models/lfm3-1.7b?utm_source=liquid.ai&utm_medium=website&utm_campaign=%2Fmodels&utm_content=docs">LFM3-1.7B docs — Liquid AI</a>. Also: <a href="https://www.liquid.ai/blog/lfm3">Liquid AI's LFM3 release blog</a>.</p>
 
   <div class="panels">
     <section class="panel" id="panel-base">
@@ -173,6 +170,8 @@
       <div class="live-mini" id="live-meta2"></div>
     </section>
   </div>
+
+  <p class="sub">Model: <a href="https://huggingface.co/LiquidAI/LFM3-1.7B">LFM3-1.7B by Liquid AI</a> — 1.73B params, tri-hybrid architecture, LFM Open License v1.0. Reference: <a href="https://docs.liquid.ai/lfm/models/lfm3-1.7b?utm_source=liquid.ai&utm_medium=website&utm_campaign=%2Fmodels&utm_content=docs">LFM3-1.7B docs — Liquid AI</a>. Also: <a href="https://www.liquid.ai/blog/lfm3">Liquid AI's LFM3 release blog</a>.</p>
 
   <h2 style="font-size:15px;margin:26px 0 12px">Warm cache note</h2>
   <p class="sub">Same tuned model, same VM — but with the prompt cache warm, so the
