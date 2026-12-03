@@ -32,8 +32,8 @@
   .live-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: pulse 1.4s infinite; }
   .live-badge.off .dot { background: #77776f; animation: none; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
-  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 700px) { .panels { grid-template-columns: 1fr; } }
+  .panels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
   .panel {
     background: #12150f; border: 1px solid #2a2f26; border-radius: 10px;
     padding: 18px 18px 14px; position: relative; overflow: hidden;
@@ -103,11 +103,11 @@
   <h1>LFM3 1.7B on Oracle Cloud free tier CPU: <span class="hl">17.5 tok/s</span></h1>
   <p class="sub">Oracle Cloud free tier CPU — 2 vCPU ARM Neoverse-N1, 12 GB RAM, no GPU.
   llama.cpp commit e6443bd. 24-prompt tool-call suite, same prompts and scorer
-  every run. Press Run live and the Tuned panel streams real tokens from the
-  model on the VM — no replay, no dummy data. The Baseline panel replays its
-  measured 12.75 tok/s for comparison.</p>
+  every run.</p>
 
-  <div class="live-badge" id="live-badge"><span class="dot"></span><span id="live-badge-text">Checking live server…</span></div>
+  <h2 style="font-size:15px;margin:0 0 12px">Demo version — measured replay</h2>
+  <p class="sub">The race below replays the measured speeds: Baseline 12.75 tok/s,
+  KleidiAI 15.34 tok/s, Tuned 17.50 tok/s. No model is called — this is the recorded result.</p>
 
   <div class="panels">
     <section class="panel" id="panel-base">
@@ -126,8 +126,24 @@
       baseline sessions; live LFM3-Omni-2B reference measured 13.8 tok/s.</div>
     </section>
 
+    <section class="panel" id="panel-kleidi">
+      <div class="panel-head"><h2>KleidiAI</h2><span class="tag">Q4_K_M + KleidiAI</span></div>
+      <div class="quant">LFM3-1.7B · Q4_K_M + KleidiAI · threads 2 · LONG prompt · max_tokens 120</div>
+      <div class="big"><span class="num" id="kleidi-toks">15.34</span><span class="unit">tok/s</span></div>
+      <div class="tokens"><span id="kleidi-count">0</span> / 50 tokens</div>
+      <div class="bar"><i id="kleidi-bar"></i></div>
+      <div class="metrics">
+        <div class="m"><b>+13.0%</b><span>vs baseline (13.57 → 15.34)</span></div>
+        <div class="m"><b>37.20 tok/s</b><span>prompt processing</span></div>
+        <div class="m"><b>87.5%</b><span>tool accuracy (21/24)</span></div>
+        <div class="m"><b>GCC 10</b><span>KleidiAI ON, same commit</span></div>
+      </div>
+      <div class="status"><b>The middle step.</b> Same Q4_K_M model, KleidiAI ON
+      instead of OFF: 13.57 → 15.34 tok/s in the clean A/B.</div>
+    </section>
+
     <section class="panel tuned" id="panel-tuned">
-      <div class="panel-head"><h2>Tuned</h2><span class="tag">QAD-Q4_0 + KleidiAI · LIVE</span></div>
+      <div class="panel-head"><h2>Tuned</h2><span class="tag">QAD-Q4_0 + KleidiAI · measured</span></div>
       <div class="quant">LFM3-1.7B · QAD-Q4_0 · threads 2 · LONG prompt · max_tokens 120</div>
       <div class="big"><span class="num" id="tuned-toks">17.50</span><span class="unit">tok/s</span></div>
       <div class="tokens"><span id="tuned-count">0</span> / 50 tokens · <span id="tuned-live-label">measured 17.50 tok/s</span></div>
@@ -145,9 +161,19 @@
   </div>
 
   <div class="controls">
-    <button id="replay" type="button">▶ Run live — 50 tokens from the VM</button>
-    <span class="note">One click = one real 50-token generation on the 2-core VM.
-    Baseline replays its measured speed while the tuned model streams live.</span>
+    <button id="replay" type="button">▶ Replay demo — 50 tokens (measured)</button>
+    <span class="note">All three start together. Baseline finishes in ~3.9 s of generation;
+    KleidiAI in ~3.3 s, tuned in ~2.9 s. Time-to-first-token is shown, not animated.</span>
+  </div>
+
+  <h2 style="font-size:15px;margin:26px 0 12px">Live version — straight from the VM</h2>
+  <p class="sub">Click below and the tuned model on the Oracle VM generates 50 real
+  tokens, live, token by token. No replay, no dummy data.</p>
+  <div class="live-badge" id="live-badge"><span class="dot"></span><span id="live-badge-text">Checking live server…</span></div>
+
+  <div class="controls">
+    <button id="run-live" type="button">▶ Run live — 50 tokens from the VM</button>
+    <span class="note">One click = one real 50-token generation on the 2-core VM.</span>
   </div>
 
   <div class="liveout">
@@ -157,6 +183,7 @@
     appointment on Friday.’ Return only the redacted note.”</p>
     <pre id="live-text">Not run yet — press “Run live” and the model’s real reply will stream in here, token by token.</pre>
     <div class="live-meta" id="live-status">Live server status: checking…</div>
+    <div class="live-meta" id="live-meta2"></div>
   </div>
 
   <div class="rejected">
@@ -192,12 +219,15 @@
 <script>
 (function () {
   var TOTAL = 50;
-  var BASE_RATE = 12.75, TUNED_RATE = 17.50;
+  var BASE_RATE = 12.75, KLEIDI_RATE = 15.34, TUNED_RATE = 17.50;
   var LIVE_URL = "https://defining-mhz-decisions-sublime.trycloudflare.com";
   var PROMPT = "Redact the personal data in this note — 'Hi, it's Maria Lopez. My card ends in 4417, and my phone is 07700 900123. Please confirm my appointment on Friday.' Return only the redacted note.";
   var baseCount = document.getElementById('base-count'),
       tunedCount = document.getElementById('tuned-count'),
       baseBar = document.getElementById('base-bar'),
+      kleidiCount = document.getElementById('kleidi-count'),
+      kleidiBar = document.getElementById('kleidi-bar'),
+      kleidiToks = document.getElementById('kleidi-toks'),
       tunedBar = document.getElementById('tuned-bar'),
       baseToks = document.getElementById('base-toks'),
       tunedToks = document.getElementById('tuned-toks'),
@@ -205,7 +235,9 @@
       tunedTtft = document.getElementById('tuned-ttft'),
       elapsedEl = document.getElementById('elapsed'),
       btn = document.getElementById('replay'),
+      liveBtn = document.getElementById('run-live'),
       liveText = document.getElementById('live-text'),
+      liveMeta2 = document.getElementById('live-meta2'),
       liveStatus = document.getElementById('live-status'),
       badge = document.getElementById('live-badge'),
       badgeText = document.getElementById('live-badge-text');
@@ -226,63 +258,54 @@
     fetch(LIVE_URL + "/health", { signal: ctl.signal, cache: "no-store" })
       .then(function (r) { clearTimeout(to); setBadge(r.ok); setStatus(r.ok
         ? "Live server status: <b>online</b> — press “Run live” to stream 50 real tokens."
-        : "Live server status: <b>unreachable</b> — Replay will fall back to the measured replay."); })
-      .catch(function () { clearTimeout(to); setBadge(false); setStatus("Live server status: <b>unreachable</b> — Replay will fall back to the measured replay."); });
+        : "Live server status: <b>unreachable</b> — the live version below will not work right now; the demo above still works."); })
+      .catch(function () { clearTimeout(to); setBadge(false); setStatus("Live server status: <b>unreachable</b> — the live version below will not work right now; the demo above still works."); });
   })();
 
   function resetPanels() {
-    baseCount.textContent = "0"; tunedCount.textContent = "0";
-    baseBar.style.width = "0%"; tunedBar.style.width = "0%";
+    baseCount.textContent = "0"; kleidiCount.textContent = "0"; tunedCount.textContent = "0";
+    baseBar.style.width = "0%"; kleidiBar.style.width = "0%"; tunedBar.style.width = "0%";
     elapsedEl.textContent = "0.0 s";
   }
 
-  // Measured replay (fallback when the live server cannot be reached).
+  // Demo version: measured replay only, never calls the live model.
   function replayMeasured() {
-    setStatus("Live server unreachable — showing <b>measured replay</b> (Baseline 12.75, Tuned 17.50 tok/s).");
-    setBadge(false);
     if (timer) clearInterval(timer);
     start = Date.now();
     btn.disabled = true;
     timer = setInterval(function () {
       var t = (Date.now() - start) / 1000;
       var baseDone = Math.min(TOTAL, t * BASE_RATE),
+          kleidiDone = Math.min(TOTAL, t * KLEIDI_RATE),
           tunedDone = Math.min(TOTAL, t * TUNED_RATE);
       baseCount.textContent = Math.floor(baseDone);
+      kleidiCount.textContent = Math.floor(kleidiDone);
       tunedCount.textContent = Math.floor(tunedDone);
       baseBar.style.width = (baseDone / TOTAL * 100) + '%';
+      kleidiBar.style.width = (kleidiDone / TOTAL * 100) + '%';
       tunedBar.style.width = (tunedDone / TOTAL * 100) + '%';
+      kleidiToks.textContent = KLEIDI_RATE.toFixed(2);
       baseToks.textContent = BASE_RATE.toFixed(2);
       tunedToks.textContent = TUNED_RATE.toFixed(2);
       tunedLabel.textContent = "measured 17.50 tok/s";
       elapsedEl.textContent = t.toFixed(1) + ' s';
-      if (baseDone >= TOTAL && tunedDone >= TOTAL) {
+      if (baseDone >= TOTAL && kleidiDone >= TOTAL && tunedDone >= TOTAL) {
         clearInterval(timer); timer = null; btn.disabled = false; running = false;
       }
     }, 50);
   }
 
-  // Live run: stream real tokens from the VM, baseline replays measured speed.
+  // Live version: stream real tokens from the VM into the live box only.
+  // The demo panels above are untouched by this.
   async function runLive() {
     if (running) return;
     running = true;
-    btn.disabled = true;
-    resetPanels();
+    liveBtn.disabled = true;
     liveText.textContent = "";
-    tunedToks.textContent = "—";
-    tunedLabel.textContent = "streaming live…";
+    liveMeta2.textContent = "";
     setStatus("Connecting to the live model on the VM…");
-    start = Date.now();
-    var firstTokenAt = null, tokens = 0, done = false;
-    // Baseline measured replay runs alongside the live stream.
-    var baseTimer = setInterval(function () {
-      var t = (Date.now() - start) / 1000;
-      var baseDone = Math.min(TOTAL, t * BASE_RATE);
-      baseCount.textContent = Math.floor(baseDone);
-      baseBar.style.width = (baseDone / TOTAL * 100) + '%';
-      baseToks.textContent = BASE_RATE.toFixed(2);
-      elapsedEl.textContent = t.toFixed(1) + ' s';
-      if (done && baseDone >= TOTAL) clearInterval(baseTimer);
-    }, 50);
+    var startLive = Date.now();
+    var firstTokenAt = null, tokens = 0;
     try {
       var res = await fetch(LIVE_URL + "/completion", {
         method: "POST",
@@ -308,47 +331,33 @@
           if (data.content) {
             if (firstTokenAt === null) {
               firstTokenAt = Date.now();
-              var ttft = ((firstTokenAt - start) / 1000).toFixed(2);
-              tunedTtft.textContent = ttft + " s";
-              tunedTtft.nextElementSibling.textContent = "time to first token (live)";
               setStatus("Streaming live from the VM…");
             }
             tokens += 1;
             liveText.textContent += data.content;
-            tunedCount.textContent = tokens;
-            tunedBar.style.width = (Math.min(tokens, TOTAL) / TOTAL * 100) + '%';
             var liveRate = tokens / Math.max((Date.now() - firstTokenAt) / 1000, 0.01);
-            tunedToks.textContent = liveRate.toFixed(2);
-            tunedLabel.textContent = "live this run";
-            elapsedEl.textContent = ((Date.now() - start) / 1000).toFixed(1) + ' s';
+            liveMeta2.innerHTML = "Live: <b>" + tokens + " tokens</b> · <b>" + liveRate.toFixed(2) + " tok/s</b> · TTFT " + ((firstTokenAt - startLive) / 1000).toFixed(2) + " s · " + ((Date.now() - startLive) / 1000).toFixed(1) + " s elapsed";
           }
           if (data.tokens_predicted) tokens = data.tokens_predicted;
-          if (data.stop) { done = true; }
         }
       }
-      done = true;
-      var totalS = (Date.now() - start) / 1000;
+      var totalS = (Date.now() - startLive) / 1000;
       var genS = firstTokenAt ? Math.max((Date.now() - firstTokenAt) / 1000, 0.01) : totalS;
       var finalRate = tokens / genS;
-      tunedToks.textContent = finalRate.toFixed(2);
-      tunedCount.textContent = tokens;
-      tunedBar.style.width = "100%";
-      elapsedEl.textContent = totalS.toFixed(1) + ' s';
       setStatus("Live run finished: <b>" + tokens + " real tokens</b> in " + totalS.toFixed(2) +
         " s — <b>" + finalRate.toFixed(2) + " tok/s</b> live (measured range for this config: 17.2–17.5 tok/s).");
+      liveMeta2.innerHTML = "Live: <b>" + tokens + " tokens</b> · <b>" + finalRate.toFixed(2) + " tok/s</b> · TTFT " + ((firstTokenAt - startLive) / 1000).toFixed(2) + " s · " + totalS.toFixed(1) + " s elapsed";
     } catch (e) {
-      clearInterval(baseTimer);
-      replayMeasured();
-      return;
+      setBadge(false);
+      setStatus("Live server unreachable — the live version is down right now. The demo version above still works (measured replay).");
+      liveText.textContent = "Live server unreachable — try again in a moment, or use the demo replay above.";
     }
-    // Let the baseline finish its measured replay, then re-enable.
-    var wait = setInterval(function () {
-      var t = (Date.now() - start) / 1000;
-      if (t * BASE_RATE >= TOTAL) { clearInterval(wait); clearInterval(baseTimer); btn.disabled = false; running = false; }
-    }, 100);
+    liveBtn.disabled = false;
+    running = false;
   }
 
-  btn.addEventListener('click', runLive);
+  btn.addEventListener('click', replayMeasured);
+  liveBtn.addEventListener('click', runLive);
   resetPanels();
 })();
 </script>
