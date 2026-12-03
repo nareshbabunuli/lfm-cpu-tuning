@@ -11,7 +11,7 @@
     font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
     min-height: 100vh; padding: 28px 20px 40px;
   }
-  .wrap { max-width: 1080px; margin: 0 auto; }
+  .wrap { max-width: 1240px; margin: 0 auto; }
   .top {
     display: flex; justify-content: space-between; align-items: baseline;
     flex-wrap: wrap; gap: 8px; margin-bottom: 6px;
@@ -123,6 +123,21 @@
   .story-controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
   button.ghost { background: transparent; border: 1px solid #3a3a34; color: #d6d6cf; }
   button.ghost:hover { border-color: #4ade80; color: #4ade80; }
+  .layout { display: flex; gap: 24px; align-items: flex-start; }
+  .side-menu { position: sticky; top: 16px; flex: 0 0 168px; }
+  .side-menu .menu-label { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #77776f; margin-bottom: 8px; }
+  .side-menu button { display: block; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: #b9b9b2; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; margin-bottom: 4px; }
+  .side-menu button:hover { border-color: #3a3a34; color: #e8e8e0; }
+  .side-menu button.active { border-color: #3d7a52; color: #a8d8b9; background: #141a14; }
+  main { flex: 1; min-width: 0; }
+  .page-section { display: none; }
+  .page-section.active { display: block; }
+  @media (max-width: 800px) {
+    .layout { flex-direction: column; }
+    .side-menu { position: static; flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
+    .side-menu .menu-label { width: 100%; margin-bottom: 2px; }
+    .side-menu button { width: auto; margin-bottom: 0; }
+  }
   footer { margin-top: 22px; font-size: 12px; color: #77776f; line-height: 1.8; }
   footer a { color: #9a9a94; }
 </style>
@@ -130,6 +145,17 @@
 <body>
 <div class="wrap">
 
+<div class="layout">
+  <nav class="side-menu" aria-label="Page sections">
+    <div class="menu-label">Menu</div>
+    <button type="button" data-sec="sec-overview" class="active">Overview</button>
+    <button type="button" data-sec="sec-story">The story</button>
+    <button type="button" data-sec="sec-how">How it works</button>
+    <button type="button" data-sec="sec-bottlenecks">Bottlenecks</button>
+    <button type="button" data-sec="sec-details">Warm cache</button>
+  </nav>
+  <main>
+  <section class="page-section active" id="sec-overview">
   <div class="top">
     <div class="kicker">Same CPU, same model — <span class="hl">improved config</span></div>
     <div class="top-right">
@@ -199,6 +225,11 @@
     </section>
   </div>
 
+  <p class="sub">Model: <a href="https://huggingface.co/LiquidAI/LFM3-1.7B">LFM3-1.7B by Liquid AI</a> — 1.73B params, tri-hybrid architecture, LFM Open License v1.0. Reference: <a href="https://docs.liquid.ai/lfm/models/lfm3-1.7b?utm_source=liquid.ai&utm_medium=website&utm_campaign=%2Fmodels&utm_content=docs">LFM3-1.7B docs — Liquid AI</a>. Also: <a href="https://www.liquid.ai/blog/lfm3">Liquid AI's LFM3 release blog</a>.</p>
+
+  </section>
+
+  <div class="page-section" id="sec-story">
   <section class="story" id="story">
     <h2>The story — where the tokens wait</h2>
     <p class="sub">Same CPU, same model. Watch one token travel from weights to output — first slow, then fast. The numbers on top change with each stage.</p>
@@ -218,7 +249,7 @@
       <div class="flow-arrow">↓</div>
       <div class="flow-branch">
         <div class="flow-node" id="fn-std">Standard CPU kernels</div>
-        <div class="flow-node kernel-kleidi" id="fn-kleidi">KleidiAI optimised kernels</div>
+        <div class="flow-node kernel-kleidi" id="fn-kleidi" style="display:none">KleidiAI optimised kernels</div>
       </div>
       <div class="flow-arrow">↓</div>
       <div class="flow-node" id="fn-cpu">ARM CPU: Neoverse N1</div>
@@ -234,9 +265,9 @@
       <button class="ghost" type="button" data-stage="2">3 · Warm cache</button>
     </div>
   </section>
+  </div>
 
-  <p class="sub">Model: <a href="https://huggingface.co/LiquidAI/LFM3-1.7B">LFM3-1.7B by Liquid AI</a> — 1.73B params, tri-hybrid architecture, LFM Open License v1.0. Reference: <a href="https://docs.liquid.ai/lfm/models/lfm3-1.7b?utm_source=liquid.ai&utm_medium=website&utm_campaign=%2Fmodels&utm_content=docs">LFM3-1.7B docs — Liquid AI</a>. Also: <a href="https://www.liquid.ai/blog/lfm3">Liquid AI's LFM3 release blog</a>.</p>
-
+  <div class="page-section" id="sec-details">
   <h2 style="font-size:15px;margin:26px 0 12px">Warm cache note</h2>
   <p class="sub">Same tuned model, same VM — but with the prompt cache warm, so the
   prompt is already processed and the first token comes back fast. This is
@@ -254,7 +285,9 @@
     already in cache, so almost all of the time went into generating tokens.
     Cold, the same run starts slower — that is normal, not a different model.</p>
   </div>
+  </div>
 
+  <div class="page-section" id="sec-bottlenecks">
   <div class="rejected">
     <h3>Also tested — and rejected</h3>
     <p><span class="bad">--no-repack is slower.</span> LFM3-Omni-2B Q4_K_M, 3 Dec 2026,
@@ -292,7 +325,9 @@
     hidden. Full tables, configs and per-run detail:
     <a href="results/benchmarks.md">results/benchmarks.md</a>.</p>
   </div>
+  </div>
 
+  <div class="page-section" id="sec-how">
   <div class="how">
     <h2>How it works</h2>
     <p>Three diagrams, same story at three levels: the stack, the token loop,
@@ -428,6 +463,7 @@ flowchart TD
     and it is why the ceiling is 27.3 tok/s on this VM's ~19 GB/s of memory
     bandwidth.</p>
   </div>
+  </div>
 
   <footer>
     Measured 2–3 Dec 2026 on Oracle Cloud free tier (2 vCPU ARM Neoverse-N1, 12 GB RAM).
@@ -439,6 +475,8 @@ flowchart TD
     back to the measured replay. No token or password is used anywhere on this page.
     Copyright (c) 2026 Naresh Babu Nuli — MIT License.
   </footer>
+  </main>
+</div>
 
 </div>
 <script>
@@ -649,6 +687,8 @@ flowchart TD
     countEl.textContent = '0';
     var kern = document.getElementById(st.kernel);
     kern.classList.add(st.cls);
+    document.getElementById('fn-std').style.display = st.kernel === 'fn-std' ? '' : 'none';
+    document.getElementById('fn-kleidi').style.display = st.kernel === 'fn-kleidi' ? '' : 'none';
     dot.classList.toggle('hot', st.dotHot);
     dot.style.display = 'block';
     var ys = centers(st), total = st.segs.reduce(function (a, b) { return a + b; }, 0);
@@ -692,6 +732,25 @@ flowchart TD
     }, { threshold: 0.3 });
     ob.observe(document.getElementById('story'));
   }
+  window.__playStory = playAll;
+})();
+</script>
+<script>
+(function () {
+  var btns = document.querySelectorAll('.side-menu [data-sec]');
+  function show(id) {
+    document.querySelectorAll('.page-section').forEach(function (sec) {
+      sec.classList.toggle('active', sec.id === id);
+    });
+    btns.forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-sec') === id);
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (id === 'sec-story' && window.__playStory) { window.__playStory(); }
+  }
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () { show(b.getAttribute('data-sec')); });
+  });
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
