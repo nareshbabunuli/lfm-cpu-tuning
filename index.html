@@ -166,6 +166,24 @@
     KleidiAI in ~3.3 s, tuned in ~2.9 s. Time-to-first-token is shown, not animated.</span>
   </div>
 
+  <h2 style="font-size:15px;margin:26px 0 12px">Warm cache version — up to 19.18 tok/s</h2>
+  <p class="sub">Same tuned model, same VM — but with the prompt cache warm, so the
+  prompt is already processed and the first token comes back fast. This is
+  why a live run can burst above the 17.5 headline. The headline stays 17.5
+  tok/s, because that is the steady, reproducible speed.</p>
+  <div class="rejected">
+    <h3>Warm cache — measured live, 3 Dec 2026</h3>
+    <table>
+      <tr><th>Run</th><th>Time to first token</th><th>Total, 50 tokens</th><th>Live tok/s</th></tr>
+      <tr><td>Direct to the VM (127.0.0.1:18090)</td><td>0.907 s</td><td>3.474 s</td><td><b>19.48</b></td></tr>
+      <tr><td>Through the public tunnel</td><td>0.209 s (cache warm)</td><td>2.815 s</td><td><b>19.18</b></td></tr>
+    </table>
+    <p style="margin-top:10px">Why it is faster: a cold 392-token prompt costs 5.79 s of prompt
+    processing; warm, it costs 0.12 s. The warm run above had the prompt
+    already in cache, so almost all of the time went into generating tokens.
+    Cold, the same run starts slower — that is normal, not a different model.</p>
+  </div>
+
   <h2 style="font-size:15px;margin:26px 0 12px">Live version — straight from the VM</h2>
   <p class="sub">Click below and the tuned model on the Oracle VM generates 50 real
   tokens, live, token by token. No replay, no dummy data.</p>
