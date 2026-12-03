@@ -255,6 +255,43 @@ flowchart TD
     <p>KleidiAI replaces the standard kernels for the Q6_K tensors (converted to
     int8 at load) — that is where the 13.57 → 15.34 tok/s gain on Q4_K_M came
     from. The Q4_K path itself is unchanged.</p>
+    <h3>Before vs now — the stack</h3>
+    <p>Same CPU, same model, same prompts. Only the stack changed:</p>
+    <div class="rejected">
+      <table>
+        <tr><th></th><th>Before — stock stack</th><th>Now — our stack</th></tr>
+        <tr><td>Model quant</td><td>Q4_K_M (1.09 GB)</td><td>QAD-Q4_0 (1.00 GB)</td></tr>
+        <tr><td>Kernels</td><td>Standard CPU kernels</td><td>KleidiAI optimised kernels</td></tr>
+        <tr><td>Compiler</td><td>GCC 9, KleidiAI OFF</td><td>GCC 10, KleidiAI ON</td></tr>
+        <tr><td>Threads / batch</td><td>2 threads, default batch</td><td>2 threads, batch 2048, cache-reuse 256</td></tr>
+        <tr><td>Generation</td><td><b>12.75 tok/s</b></td><td><b>17.50 tok/s (+37%)</b></td></tr>
+        <tr><td>Time to first token</td><td>0.69 s</td><td>0.53 s</td></tr>
+        <tr><td>Prompt processing</td><td>30.48 tok/s</td><td>43.79 tok/s</td></tr>
+        <tr><td>Tool accuracy</td><td>87.5% (21/24)</td><td>91.7% (22/24)</td></tr>
+      </table>
+    </div>
+    <div class="mermaid-box"><pre class="mermaid">
+flowchart LR
+    subgraph BEFORE[Before — stock stack]
+        B1[LFM3 weights<br/>Q4_K_M] --> B2[llama.cpp]
+        B2 --> B3[Standard CPU kernels]
+        B3 --> B4[ARM Neoverse N1]
+        B4 --> B5[12.75 tok/s]
+    end
+    subgraph NOW[Now — our stack]
+        N1[LFM3 weights<br/>QAD-Q4_0] --> N2[llama.cpp + KleidiAI]
+        N2 --> N3[KleidiAI optimised kernels]
+        N3 --> N4[ARM Neoverse N1]
+        N4 --> N5[17.50 tok/s]
+    end
+    classDef blue fill:#1a3a5c,stroke:#2f5a86,color:#9fc3e8
+    classDef green fill:#1d3a2a,stroke:#3d7a52,color:#a8d8b9
+    class B1,B2,B3,B4,B5 blue
+    class N1,N2,N3,N4,N5 green
+    </pre></div>
+    <p>Nothing else moved — no new hardware, no GPU, no bigger model. The
+    +37% is the quant + KleidiAI + config, measured on the same 24-prompt
+    suite.</p>
 
     <h3>2. The token generation loop</h3>
     <div class="mermaid-box"><pre class="mermaid">
