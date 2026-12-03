@@ -1,0 +1,18 @@
+flowchart TD
+    U[User input] --> T[Tokenizer]
+    T --> IDs[Token IDs]
+    IDs --> ET[Embedding Table]
+    ET --> SUB
+    subgraph SUB[Inside Transformer Layers]
+        TL[Transformer Layers] --> SA[Self-Attention]
+        SA --> RN[Residual + Normalisation]
+        RN --> FF[Feed-Forward Network]
+        FF --> NL[Next Transformer Layer]
+    end
+    SUB --> FN[Final Normalisation]
+    FN --> LH[LM Head]
+    LH --> S[Sampling]
+    S --> OT[Output Token]
+    OT --> Q{More tokens?}
+    Q -->|Yes - append token, run again| ET
+    Q -->|No| CR[Complete response]

@@ -1,0 +1,8 @@
+flowchart TD
+    A[LFM3 Model Weights] --> B[llama.cpp Inference Engine]
+    B --> C[CPU Backend]
+    C --> D[Standard CPU kernels]
+    C --> E[KleidiAI optimised kernels]
+    D --> F[ARM CPU: Neoverse N1]
+    E --> F
+    F --> G[Generated tokens]

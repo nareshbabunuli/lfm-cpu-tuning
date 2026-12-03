@@ -1,0 +1,22 @@
+flowchart TD
+    U2[User input / Prompt] --> T2[Tokenizer]
+    T2 --> I2[Input token IDs]
+    I2 --> TE[Token Embedding]
+    TE --> MOD
+    subgraph MOD[LFM3-1.7B Model]
+        TL2[Transformer Layers] --> L1[Layer 1]
+        L1 --> L2[Layer 2]
+        L2 --> L3[Layer 3]
+        L3 --> RL[... Remaining layers]
+        RL --> FL[Final Layer]
+    end
+    MOD --> FN2[Final Normalisation]
+    FN2 --> LH2[lm_head]
+    SH[Shared Embedding Table - 215 MB] --> LH2
+    LH2 --> LG[Logits: vocabulary scores]
+    LG --> SP[Sampling / Next Token]
+    SP --> OT2[Output Token]
+    OT2 --> Q2{More tokens needed?}
+    Q2 -->|Yes| AP[Append token to context]
+    AP --> MOD
+    Q2 -->|No| RC[Return completed response]

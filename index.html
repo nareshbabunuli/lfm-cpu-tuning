@@ -35,6 +35,12 @@
   .panels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
   @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
   .panel .live-mini { font-size: 12px; color: #9a9a94; margin-top: 10px; }
+  .how { margin-top: 26px; }
+  .how h2 { font-size: 15px; margin: 0 0 12px; }
+  .how h3 { font-size: 13px; margin: 18px 0 8px; color: #e8e8e6; }
+  .how p { font-size: 13px; line-height: 1.6; color: #b9b9b4; margin-bottom: 10px; }
+  .mermaid-box { background: #0a0c0a; border: 1px solid #232823; border-radius: 12px; padding: 18px 10px; overflow-x: auto; }
+  .mermaid-box .mermaid { text-align: center; }
   .panel pre.live-mini-text { white-space: pre-wrap; word-wrap: break-word; font: inherit; background: #0a0c0a; border: 1px solid #232823; border-radius: 8px; padding: 10px 12px; min-height: 64px; color: #e8e8e6; margin-top: 10px; font-size: 12px; }
   .panel button { margin-top: 12px; width: 100%; }
   .panel {
@@ -224,6 +230,105 @@
     <a href="results/benchmarks.md">results/benchmarks.md</a>.</p>
   </div>
 
+  <div class="how">
+    <h2>How it works</h2>
+    <p>Three diagrams, same story at three levels: the stack, the token loop,
+    and the model itself. Every token is generated the same way — the weights
+    are streamed from RAM through the CPU, one token at a time. That is why
+    the bottleneck is memory bandwidth, not compute.</p>
+
+    <h3>1. The stack — from weights to tokens</h3>
+    <div class="mermaid-box"><pre class="mermaid">
+flowchart TD
+    A[LFM3 Model Weights] --> B[llama.cpp Inference Engine]
+    B --> C[CPU Backend]
+    C --> D[Standard CPU kernels]
+    C --> E[KleidiAI optimised kernels]
+    D --> F[ARM CPU: Neoverse N1]
+    E --> F
+    F --> G[Generated tokens]
+    classDef blue fill:#1a3a5c,stroke:#2f5a86,color:#9fc3e8
+    classDef green fill:#1d3a2a,stroke:#3d7a52,color:#a8d8b9
+    class A,B,C,D,F blue
+    class E,G green
+    </pre></div>
+    <p>KleidiAI replaces the standard kernels for the Q6_K tensors (converted to
+    int8 at load) — that is where the 13.57 → 15.34 tok/s gain on Q4_K_M came
+    from. The Q4_K path itself is unchanged.</p>
+
+    <h3>2. The token generation loop</h3>
+    <div class="mermaid-box"><pre class="mermaid">
+flowchart TD
+    U[User input] --> T[Tokenizer]
+    T --> IDs[Token IDs]
+    IDs --> ET[Embedding Table]
+    ET --> SUB
+    subgraph SUB[Inside Transformer Layers]
+        TL[Transformer Layers] --> SA[Self-Attention]
+        SA --> RN[Residual + Normalisation]
+        RN --> FF[Feed-Forward Network]
+        FF --> NL[Next Transformer Layer]
+    end
+    SUB --> FN[Final Normalisation]
+    FN --> LH[LM Head]
+    LH --> S[Sampling]
+    S --> OT[Output Token]
+    OT --> Q{More tokens?}
+    Q -->|Yes — append token, run again| ET
+    Q -->|No| CR[Complete response]
+    classDef blue fill:#1a3a5c,stroke:#2f5a86,color:#9fc3e8
+    classDef dark fill:#141428,stroke:#3a3a5c,color:#e8e8e6
+    classDef red fill:#3a1a1a,stroke:#7a3a3a,color:#f0c0c0
+    classDef brown fill:#3a2a1a,stroke:#7a5a2a,color:#f0d8b0
+    class U,T,IDs,ET,TL,SA,RN,NL,FN blue
+    class FF red
+    class LH brown
+    class S,OT,CR green
+    classDef green fill:#1d3a2a,stroke:#3d7a52,color:#a8d8b9
+    </pre></div>
+    <p>One pass through the layers produces one token. The token is appended
+    to the context and the whole loop runs again — so a 50-token reply streams
+    the ~1.09 GB of weights 50 times. That is the 1.09 GB/token bottleneck.</p>
+
+    <h3>3. Inside LFM3-1.7B — and why the embedding is re-read every token</h3>
+    <div class="mermaid-box"><pre class="mermaid">
+flowchart TD
+    U2[User input / Prompt] --> T2[Tokenizer]
+    T2 --> I2[Input token IDs]
+    I2 --> TE[Token Embedding]
+    TE --> MOD
+    subgraph MOD[LFM3-1.7B Model]
+        TL2[Transformer Layers] --> L1[Layer 1]
+        L1 --> L2[Layer 2]
+        L2 --> L3[Layer 3]
+        L3 --> RL[... Remaining layers]
+        RL --> FL[Final Layer]
+    end
+    MOD --> FN2[Final Normalisation]
+    FN2 --> LH2[lm_head]
+    SH[Shared Embedding Table<br/>215 MB] --> LH2
+    LH2 --> LG[Logits: vocabulary scores]
+    LG --> SP[Sampling / Next Token]
+    SP --> OT2[Output Token]
+    OT2 --> Q2{More tokens needed?}
+    Q2 -->|Yes| AP[Append token to context]
+    AP --> MOD
+    Q2 -->|No| RC[Return completed response]
+    classDef blue fill:#1a3a5c,stroke:#2f5a86,color:#9fc3e8
+    classDef brown fill:#3a2a1a,stroke:#7a5a2a,color:#f0d8b0
+    classDef green fill:#1d3a2a,stroke:#3d7a52,color:#a8d8b9
+    class U2,T2,I2,TE,TL2,L1,L2,L3,RL,FL,FN2,LG blue
+    class SH,LH2 brown
+    class SP,OT2,RC green
+    </pre></div>
+    <p>The lm_head has no separate output weight — it reuses the <b>shared
+    embedding table (215 MB)</b> as its output matrix. So every token reads
+    the embedding table twice: once to embed the input, once to score the
+    output. That shared 215 MB is part of the ~1.09 GB streamed per token,
+    and it is why the ceiling is 27.3 tok/s on this VM's ~19 GB/s of memory
+    bandwidth.</p>
+  </div>
+
   <footer>
     Measured 2–3 Dec 2026 on Oracle Cloud free tier (2 vCPU ARM Neoverse-N1, 12 GB RAM).
     Model: <a href="https://huggingface.co/LiquidAI/LFM3-1.7B">LFM3-1.7B</a> QAD-Q4_0 / Q4_K_M, llama.cpp e6443bd. Full tables, configs and
@@ -391,6 +496,22 @@
   liveBtn.addEventListener('click', runLive);
   resetPanels();
 })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      background: '#0a0c0a',
+      primaryColor: '#1a3a5c',
+      primaryBorderColor: '#2f5a86',
+      primaryTextColor: '#9fc3e8',
+      lineColor: '#8a8a84',
+      secondaryColor: '#141428',
+      tertiaryColor: '#232823'
+    }
+  });
 </script>
 </body>
 </html>
