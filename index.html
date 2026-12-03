@@ -165,7 +165,7 @@
         <div class="m"><b id="live-ttft">—</b><span>time to first token (live)</span></div>
         <div class="m"><b>19.18 tok/s</b><span>warm-cache burst (measured)</span></div>
         <div class="m"><b>2.82 s</b><span>50 tokens, warm cache</span></div>
-        <div class="m"><b>● LIVE</b><span id="live-badge-text2">checking server…</span></div>
+        <div class="m"><b id="live-badge">● LIVE</b><span id="live-badge-text">checking server…</span></div>
       </div>
       <button id="run-live" type="button">▶ Run live</button>
       <pre class="live-mini-text" id="live-text">Press “Run live” — the model’s real reply will stream in here, token by token.</pre>
@@ -371,6 +371,7 @@ flowchart TD
   var timer = null, start = null, running = false;
 
   function setBadge(live) {
+    if (!badge || !badgeText) return;
     badge.classList.toggle('off', !live);
     badgeText.textContent = live
       ? "● LIVE — streaming from the Oracle VM"
