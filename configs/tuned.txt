@@ -1,0 +1,10 @@
+# Tuned — LFM3-1.7B QAD-Q4_0, llama.cpp e6443bd, GCC 10, KleidiAI ON
+# Oracle free tier: 2 vCPU ARM Neoverse-N1, 12 GB RAM, Ubuntu 20.04, no GPU
+# Measured: 17.2-17.5 tok/s generation, 91.7% tool accuracy, 95.8% valid JSON
+llama-server -m LFM3-1.7B-QAD-Q4_0.gguf --host 127.0.0.1 --port 18090 \
+  --threads 2 --threads-batch 2 --batch-size 2048 --parallel 1 \
+  --ctx-size 4096 --cache-reuse 256 --jinja --reasoning-budget 0
+# Build: Release, -O3, GGML_NATIVE=ON, -mcpu=ares+dotprod, GGML_CPU_KLEIDIAI=ON
+# KleidiAI v1.32.0 needs GCC 10 (GCC 9.4 fails: invalid feature modifier 'i8mm')
+# and cmake >= 3.18 for the llama-server UI-assets step.
+# LONG system prompt, thinking off, max_tokens 120, temperature 0.1

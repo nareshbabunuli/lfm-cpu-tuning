@@ -1,0 +1,7 @@
+# Baseline — LFM3-1.7B Q4_K_M, llama.cpp e6443bd, GCC 9.4, KleidiAI OFF
+# Oracle free tier: 2 vCPU ARM Neoverse-N1, 12 GB RAM, Ubuntu 20.04, no GPU
+# Measured: 12.6-13.6 tok/s generation, 70.8% tool accuracy at max_tokens 50, 87.5% at 120
+llama-server -m LFM3-1.7B-Q4_K_M.gguf --host 127.0.0.1 --port 18090 \
+  --threads 2 --threads-batch 2 --batch-size 2048 --parallel 1 \
+  --ctx-size 4096 --cache-reuse 256 --jinja --reasoning-budget 0
+# Build: Release, -O3, GGML_NATIVE=ON, -mcpu=ares+dotprod, GGML_CPU_KLEIDIAI=OFF
