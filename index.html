@@ -98,6 +98,31 @@
   .rejected table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
   .rejected th, .rejected td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid #232823; font-variant-numeric: tabular-nums; }
   .rejected th { color: #9a9a94; font-weight: 400; }
+  .top-right { display: flex; align-items: center; gap: 12px; }
+  .stars img { display: block; height: 20px; }
+  .story { margin-top: 34px; border-top: 1px solid #232823; padding-top: 18px; }
+  .story h2 { font-size: 20px; margin-bottom: 6px; }
+  .story-top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0 6px; }
+  @media (max-width: 700px) { .story-top { grid-template-columns: 1fr 1fr; } }
+  .story-num b { font-size: 30px; font-variant-numeric: tabular-nums; }
+  .story-num span { display: block; font-size: 12px; color: #9a9a94; margin-top: 2px; }
+  .story-stage { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #9a9a94; margin: 14px 0 10px; }
+  .flow { position: relative; max-width: 460px; margin: 0 auto; text-align: center; }
+  .flow-node { background: #1a3a5c; border: 1px solid #2f5a86; color: #9fc3e8; padding: 10px 14px; border-radius: 6px; display: inline-block; min-width: 250px; transition: box-shadow .3s, border-color .3s; }
+  .flow-node.out { background: #1d3a2a; border-color: #3d7a52; color: #a8d8b9; }
+  .flow-branch { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .flow-branch .flow-node { min-width: 0; flex: 1 1 180px; }
+  .flow-node.kernel-kleidi { background: #1d3a2a; border-color: #3d7a52; color: #a8d8b9; }
+  .flow-node.waiting { border-color: #f87171; color: #fca5a5; box-shadow: 0 0 0 2px rgba(248,113,113,.35), 0 0 24px rgba(248,113,113,.55); animation: pulse-red .9s ease-in-out infinite; }
+  @keyframes pulse-red { 50% { box-shadow: 0 0 0 4px rgba(248,113,113,.25), 0 0 36px rgba(248,113,113,.85); } }
+  .flow-node.flowing { border-color: #4ade80; color: #bbf7d0; box-shadow: 0 0 0 2px rgba(74,222,128,.3), 0 0 22px rgba(74,222,128,.45); }
+  .flow-arrow { color: #8a8a84; line-height: 1.4; font-size: 18px; }
+  .flow-dot { position: absolute; left: 50%; top: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 14px #4ade80; z-index: 2; display: none; }
+  .flow-dot.hot { background: #f87171; box-shadow: 0 0 16px #f87171; }
+  .story-note { max-width: 640px; margin: 12px auto 0; font-size: 13px; color: #b9b9b2; line-height: 1.6; text-align: center; min-height: 40px; }
+  .story-controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+  button.ghost { background: transparent; border: 1px solid #3a3a34; color: #d6d6cf; }
+  button.ghost:hover { border-color: #4ade80; color: #4ade80; }
   footer { margin-top: 22px; font-size: 12px; color: #77776f; line-height: 1.8; }
   footer a { color: #9a9a94; }
 </style>
@@ -106,8 +131,11 @@
 <div class="wrap">
 
   <div class="top">
-    <div class="kicker">Same CPU, same model</div>
-    <div class="elapsed">Elapsed <b id="elapsed">0.0 s</b></div>
+    <div class="kicker">Same CPU, same model — <span class="hl">improved config</span></div>
+    <div class="top-right">
+      <a class="stars" href="https://github.com/nareshbabunuli/lfm-cpu-tuning" target="_blank" rel="noopener"><img src="https://img.shields.io/github/stars/nareshbabunuli/lfm-cpu-tuning?style=social" alt="Star on GitHub"></a>
+      <div class="elapsed">Elapsed <b id="elapsed">0.0 s</b></div>
+    </div>
   </div>
   <h1><a href="https://docs.liquid.ai/lfm/models/lfm3-1.7b?utm_source=liquid.ai&utm_medium=website&utm_campaign=%2Fmodels&utm_content=docs" style="color:inherit">LFM3 1.7B</a> on <a href="https://www.oracle.com/cloud/free/" style="color:inherit">Oracle Cloud free tier</a> CPU: <span class="hl">17.5 tok/s</span></h1>
   <p class="sub">Oracle Cloud free tier CPU — 2 vCPU ARM Neoverse-N1, 12 GB RAM, no GPU.
@@ -170,6 +198,42 @@
       <div class="live-mini" id="live-meta2"></div>
     </section>
   </div>
+
+  <section class="story" id="story">
+    <h2>The story — where the tokens wait</h2>
+    <p class="sub">Same CPU, same model. Watch one token travel from weights to output — first slow, then fast. The numbers on top change with each stage.</p>
+    <div class="story-top">
+      <div class="story-num"><b id="story-rate">12.75</b><span>tok/s</span></div>
+      <div class="story-num"><b id="story-acc">87.5%</b><span>tool accuracy</span></div>
+      <div class="story-num"><b id="story-time">4.30 s</b><span>50 tokens</span></div>
+      <div class="story-num"><b id="story-ttft">0.69 s</b><span>to first token</span></div>
+    </div>
+    <div class="story-stage" id="story-stage">1 · Baseline — standard kernels</div>
+    <div class="flow" id="flow">
+      <div class="flow-node" id="fn-weights">LFM3 Model Weights</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" id="fn-engine">llama.cpp Inference Engine</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" id="fn-backend">CPU Backend</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-branch">
+        <div class="flow-node" id="fn-std">Standard CPU kernels</div>
+        <div class="flow-node kernel-kleidi" id="fn-kleidi">KleidiAI optimised kernels</div>
+      </div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node" id="fn-cpu">ARM CPU: Neoverse N1</div>
+      <div class="flow-arrow">↓</div>
+      <div class="flow-node out" id="fn-tokens">Generated tokens · <span id="story-count">0</span> / 50</div>
+      <div class="flow-dot" id="flow-dot"></div>
+    </div>
+    <p class="story-note" id="story-note">The token waits at the standard kernels — each token streams ~1.09 GB of weights through 2 cores, and the CPU stalls ~52% of the time waiting on RAM.</p>
+    <div class="story-controls">
+      <button id="replay-story" type="button">▶ Replay the story</button>
+      <button class="ghost" type="button" data-stage="0">1 · Baseline</button>
+      <button class="ghost" type="button" data-stage="1">2 · Tuned</button>
+      <button class="ghost" type="button" data-stage="2">3 · Warm cache</button>
+    </div>
+  </section>
 
   <p class="sub">Model: <a href="https://huggingface.co/LiquidAI/LFM3-1.7B">LFM3-1.7B by Liquid AI</a> — 1.73B params, tri-hybrid architecture, LFM Open License v1.0. Reference: <a href="https://docs.liquid.ai/lfm/models/lfm3-1.7b?utm_source=liquid.ai&utm_medium=website&utm_campaign=%2Fmodels&utm_content=docs">LFM3-1.7B docs — Liquid AI</a>. Also: <a href="https://www.liquid.ai/blog/lfm3">Liquid AI's LFM3 release blog</a>.</p>
 
@@ -532,6 +596,102 @@ flowchart TD
   btn.addEventListener('click', replayMeasured);
   liveBtn.addEventListener('click', runLive);
   resetPanels();
+})();
+</script>
+<script>
+(function () {
+  var stages = [
+    { label: '1 · Baseline — standard kernels', rate: '12.75', acc: '87.5%', time: '4.30 s', ttft: '0.69 s',
+      kernel: 'fn-std', cls: 'waiting', dotHot: true,
+      note: 'The token waits at the standard kernels — each token streams ~1.09 GB of weights through 2 cores, and the CPU stalls ~52% of the time waiting on RAM.',
+      segs: [0.40, 0.40, 0.40, 1.60, 0.40, 0.72] },
+    { label: '2 · Tuned — KleidiAI kernels', rate: '17.50', acc: '91.7%', time: '3.99 s', ttft: '0.53 s',
+      kernel: 'fn-kleidi', cls: 'flowing', dotHot: false,
+      note: 'Same CPU, same model — improved config: QAD-Q4_0 + KleidiAI. The token flows through the optimised kernels instead of waiting.',
+      segs: [0.35, 0.35, 0.35, 0.50, 0.35, 0.96] },
+    { label: '3 · Warm cache — live', rate: '19.26', acc: '91.7%', time: '2.60 s', ttft: '0.3 s',
+      kernel: 'fn-kleidi', cls: 'flowing', dotHot: false,
+      note: 'Warm cache: the prompt is already in memory, so the first token lands in ~0.3 s and 50 tokens stream at 19.26 tok/s.',
+      segs: [0.30, 0.30, 0.30, 0.45, 0.30, 0.95] }
+  ];
+  var path = ['fn-weights', 'fn-engine', 'fn-backend', null, 'fn-cpu', 'fn-tokens'];
+  var flow = document.getElementById('flow'),
+      dot = document.getElementById('flow-dot'),
+      rateEl = document.getElementById('story-rate'),
+      accEl = document.getElementById('story-acc'),
+      timeEl = document.getElementById('story-time'),
+      ttftEl = document.getElementById('story-ttft'),
+      stageEl = document.getElementById('story-stage'),
+      noteEl = document.getElementById('story-note'),
+      countEl = document.getElementById('story-count');
+  var rafId = null, timerId = null;
+
+  function centers(stage) {
+    var fr = flow.getBoundingClientRect();
+    return path.map(function (id, i) {
+      var el = document.getElementById(id === null ? stage.kernel : id);
+      var r = el.getBoundingClientRect();
+      return r.top - fr.top + r.height / 2;
+    });
+  }
+  function stop() {
+    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    if (timerId !== null) { clearTimeout(timerId); timerId = null; }
+    document.getElementById('fn-std').classList.remove('waiting', 'flowing');
+    document.getElementById('fn-kleidi').classList.remove('waiting', 'flowing');
+  }
+  function playStage(i, done) {
+    stop();
+    var st = stages[i];
+    rateEl.textContent = st.rate; accEl.textContent = st.acc;
+    timeEl.textContent = st.time; ttftEl.textContent = st.ttft;
+    stageEl.textContent = st.label; noteEl.textContent = st.note;
+    countEl.textContent = '0';
+    var kern = document.getElementById(st.kernel);
+    kern.classList.add(st.cls);
+    dot.classList.toggle('hot', st.dotHot);
+    dot.style.display = 'block';
+    var ys = centers(st), total = st.segs.reduce(function (a, b) { return a + b; }, 0);
+    var t0 = null;
+    function frame(ts) {
+      if (t0 === null) t0 = ts;
+      var el = (ts - t0) / 1000;
+      if (el >= total) {
+        dot.style.top = (ys[ys.length - 1] - 7) + 'px';
+        countEl.textContent = '50';
+        rafId = null;
+        if (done) done();
+        return;
+      }
+      var acc = 0, seg = 0;
+      while (seg < st.segs.length - 1 && el > acc + st.segs[seg]) { acc += st.segs[seg]; seg++; }
+      var f = (el - acc) / st.segs[seg];
+      dot.style.top = (ys[seg] + (ys[seg + 1] - ys[seg]) * f - 7) + 'px';
+      countEl.textContent = String(Math.min(50, Math.floor(el / total * 50)));
+      rafId = requestAnimationFrame(frame);
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+  function playAll() {
+    playStage(0, function () {
+      timerId = setTimeout(function () {
+        playStage(1, function () {
+          timerId = setTimeout(function () { playStage(2); }, 900);
+        });
+      }, 900);
+    });
+  }
+  document.getElementById('replay-story').addEventListener('click', playAll);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-stage]'), function (b) {
+    b.addEventListener('click', function () { playStage(parseInt(b.getAttribute('data-stage'), 10)); });
+  });
+  if ('IntersectionObserver' in window) {
+    var seen = false;
+    var ob = new IntersectionObserver(function (entries) {
+      if (!seen && entries[0].isIntersecting) { seen = true; ob.disconnect(); playAll(); }
+    }, { threshold: 0.3 });
+    ob.observe(document.getElementById('story'));
+  }
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
