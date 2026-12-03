@@ -32,8 +32,11 @@
   .live-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: pulse 1.4s infinite; }
   .live-badge.off .dot { background: #77776f; animation: none; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
-  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 700px) { .panels { grid-template-columns: 1fr; } }
+  .panels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+  .panel .live-mini { font-size: 12px; color: #9a9a94; margin-top: 10px; }
+  .panel pre.live-mini-text { white-space: pre-wrap; word-wrap: break-word; font: inherit; background: #0a0c0a; border: 1px solid #232823; border-radius: 8px; padding: 10px 12px; min-height: 64px; color: #e8e8e6; margin-top: 10px; font-size: 12px; }
+  .panel button { margin-top: 12px; width: 100%; }
   .panel {
     background: #12150f; border: 1px solid #2a2f26; border-radius: 10px;
     padding: 18px 18px 14px; position: relative; overflow: hidden;
@@ -105,10 +108,11 @@
   llama.cpp commit e6443bd. 24-prompt tool-call suite, same prompts and scorer
   every run.</p>
 
-  <h2 style="font-size:15px;margin:0 0 12px">1. Baseline &amp; 2. Tuned — demo version (measured replay)</h2>
-  <p class="sub">Three versions, in order: 1. Baseline, 2. Tuned, 3. Live. The race below
-  replays the measured speeds: Baseline 12.75 tok/s, Tuned 17.50 tok/s.
-  No model is called in the race — this is the recorded result.</p>
+  <div class="controls" style="margin-top:0">
+    <button id="replay" type="button">▶ Replay demo — 50 tokens (measured)</button>
+    <span class="note">Top demo: replays the measured race — Baseline 12.75 vs Tuned 17.50 tok/s. No model is called.</span>
+  </div>
+  <p class="sub">Three boxes, side by side: 1. Baseline, 2. Tuned, 3. Live.</p>
 
   <div class="panels">
     <section class="panel" id="panel-base">
@@ -144,15 +148,26 @@
       within ±4% run-to-run noise. Valid JSON 95.8%. KleidiAI on the same Q4_K_M
       model alone gave 15.34 tok/s (13.57 → 15.34, +13.0%).</div>
     </section>
+    <section class="panel tuned" id="panel-live">
+      <div class="panel-head"><h2>Live</h2><span class="tag">from the Oracle VM</span></div>
+      <div class="quant">LFM3-1.7B · QAD-Q4_0 · threads 2 · same tuned config</div>
+      <div class="big"><span class="num" id="live-toks">—</span><span class="unit">tok/s</span></div>
+      <div class="tokens"><span id="live-count">0</span> / 50 tokens · <span id="live-label">not run yet</span></div>
+      <div class="bar"><i id="live-bar"></i></div>
+      <div class="metrics">
+        <div class="m"><b id="live-ttft">—</b><span>time to first token (live)</span></div>
+        <div class="m"><b>19.18 tok/s</b><span>warm-cache burst (measured)</span></div>
+        <div class="m"><b>2.82 s</b><span>50 tokens, warm cache</span></div>
+        <div class="m"><b>● LIVE</b><span id="live-badge-text2">checking server…</span></div>
+      </div>
+      <button id="run-live" type="button">▶ Run live</button>
+      <pre class="live-mini-text" id="live-text">Press “Run live” — the model’s real reply will stream in here, token by token.</pre>
+      <div class="live-mini" id="live-status">Live server status: checking…</div>
+      <div class="live-mini" id="live-meta2"></div>
+    </section>
   </div>
 
-  <div class="controls">
-    <button id="replay" type="button">▶ Replay demo — 50 tokens (measured)</button>
-    <span class="note">Both panels start together. Baseline finishes in ~3.9 s of generation;
-    tuned finishes in ~2.9 s. Time-to-first-token is shown, not animated.</span>
-  </div>
-
-  <h2 style="font-size:15px;margin:26px 0 12px">Warm cache note — up to 19.18 tok/s</h2>
+  <h2 style="font-size:15px;margin:26px 0 12px">Warm cache note</h2>
   <p class="sub">Same tuned model, same VM — but with the prompt cache warm, so the
   prompt is already processed and the first token comes back fast. This is
   why a live run can burst above the 17.5 headline. The headline stays 17.5
@@ -168,26 +183,6 @@
     processing; warm, it costs 0.12 s. The warm run above had the prompt
     already in cache, so almost all of the time went into generating tokens.
     Cold, the same run starts slower — that is normal, not a different model.</p>
-  </div>
-
-  <h2 style="font-size:15px;margin:26px 0 12px">3. Live version — straight from the VM</h2>
-  <p class="sub">Click below and the tuned model on the Oracle VM generates 50 real
-  tokens, live, token by token. No replay, no dummy data.</p>
-  <div class="live-badge" id="live-badge"><span class="dot"></span><span id="live-badge-text">Checking live server…</span></div>
-
-  <div class="controls">
-    <button id="run-live" type="button">▶ Run live — 50 tokens from the VM</button>
-    <span class="note">One click = one real 50-token generation on the 2-core VM.</span>
-  </div>
-
-  <div class="liveout">
-    <h3>Live output — straight from the model</h3>
-    <p class="prompt">Prompt: “Redact the personal data in this note — ‘Hi, it’s Maria Lopez.
-    My card ends in 4417, and my phone is 07700 900123. Please confirm my
-    appointment on Friday.’ Return only the redacted note.”</p>
-    <pre id="live-text">Not run yet — press “Run live” and the model’s real reply will stream in here, token by token.</pre>
-    <div class="live-meta" id="live-status">Live server status: checking…</div>
-    <div class="live-meta" id="live-meta2"></div>
   </div>
 
   <div class="rejected">
@@ -237,6 +232,11 @@
       elapsedEl = document.getElementById('elapsed'),
       btn = document.getElementById('replay'),
       liveBtn = document.getElementById('run-live'),
+      liveToks = document.getElementById('live-toks'),
+      liveCount = document.getElementById('live-count'),
+      liveBar = document.getElementById('live-bar'),
+      liveLabel = document.getElementById('live-label'),
+      liveTtft = document.getElementById('live-ttft'),
       liveText = document.getElementById('live-text'),
       liveMeta2 = document.getElementById('live-meta2'),
       liveStatus = document.getElementById('live-status'),
@@ -300,6 +300,10 @@
     liveBtn.disabled = true;
     liveText.textContent = "";
     liveMeta2.textContent = "";
+    liveToks.textContent = "—";
+    liveCount.textContent = "0";
+    liveBar.style.width = "0%";
+    liveLabel.textContent = "streaming live…";
     setStatus("Connecting to the live model on the VM…");
     var startLive = Date.now();
     var firstTokenAt = null, tokens = 0;
@@ -333,7 +337,12 @@
             tokens += 1;
             liveText.textContent += data.content;
             var liveRate = tokens / Math.max((Date.now() - firstTokenAt) / 1000, 0.01);
-            liveMeta2.innerHTML = "Live: <b>" + tokens + " tokens</b> · <b>" + liveRate.toFixed(2) + " tok/s</b> · TTFT " + ((firstTokenAt - startLive) / 1000).toFixed(2) + " s · " + ((Date.now() - startLive) / 1000).toFixed(1) + " s elapsed";
+            liveToks.textContent = liveRate.toFixed(2);
+            liveCount.textContent = tokens;
+            liveBar.style.width = (Math.min(tokens, TOTAL) / TOTAL * 100) + '%';
+            liveLabel.textContent = "live this run";
+            if (firstTokenAt) liveTtft.textContent = ((firstTokenAt - startLive) / 1000).toFixed(2) + " s";
+            liveMeta2.innerHTML = "Live: <b>" + tokens + " tokens</b> · <b>" + liveRate.toFixed(2) + " tok/s</b> · " + ((Date.now() - startLive) / 1000).toFixed(1) + " s elapsed";
           }
           if (data.tokens_predicted) tokens = data.tokens_predicted;
         }
@@ -341,6 +350,10 @@
       var totalS = (Date.now() - startLive) / 1000;
       var genS = firstTokenAt ? Math.max((Date.now() - firstTokenAt) / 1000, 0.01) : totalS;
       var finalRate = tokens / genS;
+      liveToks.textContent = finalRate.toFixed(2);
+      liveCount.textContent = tokens;
+      liveBar.style.width = "100%";
+      liveLabel.textContent = "live this run";
       setStatus("Live run finished: <b>" + tokens + " real tokens</b> in " + totalS.toFixed(2) +
         " s — <b>" + finalRate.toFixed(2) + " tok/s</b> live (measured range for this config: 17.2–17.5 tok/s).");
       liveMeta2.innerHTML = "Live: <b>" + tokens + " tokens</b> · <b>" + finalRate.toFixed(2) + " tok/s</b> · TTFT " + ((firstTokenAt - startLive) / 1000).toFixed(2) + " s · " + totalS.toFixed(1) + " s elapsed";
