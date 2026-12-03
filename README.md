@@ -2,7 +2,7 @@
 
 **▶ Live demo: https://nareshbabunuli.github.io/lfm-cpu-tuning/**
 
-Watch the side-by-side comparison live in your browser — Baseline 12.75 tok/s vs Tuned 17.50 tok/s, replaying a 50-token reply at each measured speed.
+Watch the side-by-side comparison live in your browser — Baseline 12.75 tok/s vs Tuned 17.50 tok/s. Press “Run live” and the Tuned panel streams 50 real tokens from the model running on the Oracle VM (via a Cloudflare quick tunnel); the Baseline panel replays its measured speed for comparison. If the tunnel is down, the page falls back to the measured replay.
 
 **17.5 tokens per second** — LFM3 1.7B on Oracle Cloud free tier CPU, QAD-Q4_0, running on a 2-vCPU ARM CPU with no GPU.
 
