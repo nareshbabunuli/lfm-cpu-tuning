@@ -43,6 +43,12 @@
   .mermaid-box .mermaid { text-align: center; }
   .panel pre.live-mini-text { white-space: pre-wrap; word-wrap: break-word; font: inherit; background: #0a0c0a; border: 1px solid #232823; border-radius: 8px; padding: 10px 12px; min-height: 64px; color: #e8e8e6; margin-top: 10px; font-size: 12px; }
   .panel button { margin-top: 12px; width: 100%; }
+  .live-lock { background: #0a0c0a; border: 1px solid #2f6b45; border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+  .live-lock-title { font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+  .live-lock input { width: 100%; font: inherit; font-size: 13px; background: #12150f; color: #e8e8e6; border: 1px solid #3a3a34; border-radius: 6px; padding: 8px 10px; }
+  .live-lock button { margin-top: 8px; }
+  .live-lock a { color: #4ade80; }
+  #live-lock-msg { color: #f87171; }
   .panel {
     background: #12150f; border: 1px solid #2a2f26; border-radius: 10px;
     padding: 14px 16px 12px; position: relative; overflow: hidden;
@@ -250,19 +256,26 @@
       model alone gave 15.34 tok/s (13.57 → 15.34, +13.0%).</div>
     </section>
     <section class="panel tuned" id="panel-live">
-      <div class="panel-head"><h2>Live</h2><span class="tag">from the Oracle VM</span></div>
-      <div class="quant">LFM3-1.7B · QAD-Q4_0 · threads 2 · same tuned config</div>
-      <div class="big"><span class="num" id="live-toks">—</span><span class="unit">tok/s</span></div>
-      <div class="tokens"><span id="live-count">0</span> / 50 tokens · <span id="live-label">not run yet</span></div>
+      <div class="panel-head"><h2>Warm cache</h2><span class="tag">measured · warm cache</span></div>
+      <div class="quant">LFM3-1.7B · QAD-Q4_0 · threads 2 · prompt cache warm</div>
+      <div class="big"><span class="num" id="live-toks">19.18</span><span class="unit">tok/s</span></div>
+      <div class="tokens"><span id="live-count">50</span> / 50 tokens · <span id="live-label">warm cache · measured</span></div>
       <div class="bar"><i id="live-bar"></i></div>
       <div class="metrics">
-        <div class="m"><b id="live-ttft">—</b><span>time to first token (live)</span></div>
+        <div class="m"><b id="live-ttft">0.22 s</b><span>time to first token (warm cache)</span></div>
         <div class="m"><b>19.18 tok/s</b><span>warm-cache burst (measured)</span></div>
         <div class="m"><b>2.82 s</b><span>50 tokens, warm cache</span></div>
         <div class="m"><b id="live-badge">● LIVE</b><span id="live-badge-text">checking server…</span></div>
       </div>
-      <button id="run-live" type="button">▶ Run live</button>
-      <pre class="live-mini-text" id="live-text">Press “Run live” — the model’s real reply will stream in here, token by token.</pre>
+      <div id="live-lock" class="live-lock">
+        <div class="live-lock-title">🔒 Live access is password-protected</div>
+        <input id="live-password" type="password" placeholder="Enter live password" autocomplete="off">
+        <button id="live-unlock" type="button">Unlock live</button>
+        <div class="live-mini" id="live-lock-msg"></div>
+        <div class="live-mini">Don&rsquo;t have the password? <a href="mailto:nareshbabunuli@replanzo.com?subject=Live%20access%20password%20—%20LFM%20CPU%20Tuning">Email Naresh for the password</a>.</div>
+      </div>
+      <button id="run-live" type="button" disabled>▶ Run live</button>
+      <pre class="live-mini-text" id="live-text">Warm cache, measured 3 Dec 2026: 50 tokens in 2.82 s at 19.18 tok/s. Live streaming is password-protected — unlock above to run it live.</pre>
       <div class="live-mini" id="live-status">Live server status: checking…</div>
       <div class="live-mini" id="live-meta2"></div>
     </section>
@@ -529,8 +542,8 @@ flowchart TD
     per-run detail: <a href="results/benchmarks.md">results/benchmarks.md</a>.<br>
     <span class="foot-extra">Live demo: the Tuned panel streams from a llama-server on the same VM via a
     Cloudflare quick tunnel (<a href="https://defining-mhz-decisions-sublime.trycloudflare.com/health">defining-mhz-decisions-sublime.trycloudflare.com</a>).
-    The tunnel URL is ephemeral and unauthenticated — if it is down, the page falls
-    back to the measured replay. No token or password is used anywhere on this page.
+    The tunnel URL is ephemeral — if it is down, the page falls
+    back to the measured replay. Live access is password-protected; email Naresh for the password.
     Copyright (c) 2026 Naresh Babu Nuli — MIT License.</span>
   </footer>
   </main>
@@ -541,8 +554,9 @@ flowchart TD
 <script>
 (function () {
   var TOTAL = 50;
-  var BASE_RATE = 12.75, TUNED_RATE = 17.50;
+  var BASE_RATE = 12.75, TUNED_RATE = 17.50, WARM_RATE = 19.18;
   var LIVE_URL = "https://defining-mhz-decisions-sublime.trycloudflare.com";
+  var LIVE_PASS_HASH = "e3369e60e2caa9f3a9b48f8e5ef884e49a67d8b900016d5c14cd457ff54636c2"; // SHA-256 of the live password — the password itself is not in this page.
   var PROMPT = "Redact the personal data in this note — 'Hi, it's Maria Lopez. My card ends in 4417, and my phone is 07700 900123. Please confirm my appointment on Friday.' Return only the redacted note.";
   var baseCount = document.getElementById('base-count'),
       tunedCount = document.getElementById('tuned-count'),
@@ -576,8 +590,46 @@ flowchart TD
   }
   function setStatus(html) { liveStatus.innerHTML = html; }
 
+  // Password gate: Run live stays disabled until the right password is entered.
+  // The password itself is never stored here, only its SHA-256 hash.
+  var liveUnlocked = sessionStorage.getItem('lfm-live-unlocked') === '1';
+  var lockBox = document.getElementById('live-lock'),
+      passInput = document.getElementById('live-password'),
+      unlockBtn = document.getElementById('live-unlock'),
+      lockMsg = document.getElementById('live-lock-msg');
+  function showLocked() {
+    if (lockBox) lockBox.style.display = 'block';
+    liveBtn.disabled = true;
+    setStatus("Live access is password-protected — enter the password above, or <a href=\"mailto:nareshbabunuli@replanzo.com?subject=Live%20access%20password%20—%20LFM%20CPU%20Tuning\">email Naresh for the password</a>.");
+  }
+  function showUnlocked() {
+    if (lockBox) lockBox.style.display = 'none';
+    liveBtn.disabled = false;
+    liveText.textContent = "Press \u201cRun live\u201d — the model\u2019s real reply will stream in here, token by token.";
+  }
+  async function sha256Hex(str) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  if (unlockBtn) unlockBtn.addEventListener('click', async function () {
+    var v = passInput ? passInput.value : '';
+    if (!v) { lockMsg.textContent = 'Enter the password first.'; return; }
+    var digest = await sha256Hex(v);
+    if (digest === LIVE_PASS_HASH) {
+      sessionStorage.setItem('lfm-live-unlocked', '1');
+      liveUnlocked = true;
+      if (passInput) passInput.value = '';
+      showUnlocked();
+      health();
+    } else {
+      lockMsg.innerHTML = 'Wrong password. Don\u2019t have it? <a href=\"mailto:nareshbabunuli@replanzo.com?subject=Live%20access%20password%20—%20LFM%20CPU%20Tuning\">Email Naresh for the password</a>.';
+    }
+  });
+  if (passInput) passInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') unlockBtn.click(); });
+  if (liveUnlocked) { showUnlocked(); } else { showLocked(); }
+
   // Health check on load (best effort; a failed check just means fallback).
-  (function health() {
+  function health() {
     var ctl = new AbortController();
     var to = setTimeout(function () { ctl.abort(); }, 5000);
     fetch(LIVE_URL + "/health", { signal: ctl.signal, cache: "no-store" })
@@ -585,32 +637,40 @@ flowchart TD
         ? "Live server status: <b>online</b> — press “Run live” to stream 50 real tokens."
         : "Live server status: <b>unreachable</b> — the live version below will not work right now; the demo above still works."); })
       .catch(function () { clearTimeout(to); setBadge(false); setStatus("Live server status: <b>unreachable</b> — the live version below will not work right now; the demo above still works."); });
-  })();
+  }
+  if (liveUnlocked) health();
 
   function resetPanels() {
-    baseCount.textContent = "0"; tunedCount.textContent = "0";
-    baseBar.style.width = "0%"; tunedBar.style.width = "0%";
+    baseCount.textContent = "0"; tunedCount.textContent = "0"; liveCount.textContent = "0";
+    baseBar.style.width = "0%"; tunedBar.style.width = "0%"; liveBar.style.width = "0%";
+    liveToks.textContent = "—"; liveLabel.textContent = "warm cache · measured";
     elapsedEl.textContent = "0.0 s";
   }
 
   // Demo version: measured replay only, never calls the live model.
   function replayMeasured() {
     if (timer) clearInterval(timer);
+    resetPanels();
     start = Date.now();
     btn.disabled = true;
     timer = setInterval(function () {
       var t = (Date.now() - start) / 1000;
       var baseDone = Math.min(TOTAL, t * BASE_RATE),
-          tunedDone = Math.min(TOTAL, t * TUNED_RATE);
+          tunedDone = Math.min(TOTAL, t * TUNED_RATE),
+          warmDone = Math.min(TOTAL, t * WARM_RATE);
       baseCount.textContent = Math.floor(baseDone);
       tunedCount.textContent = Math.floor(tunedDone);
+      liveCount.textContent = Math.floor(warmDone);
       baseBar.style.width = (baseDone / TOTAL * 100) + '%';
       tunedBar.style.width = (tunedDone / TOTAL * 100) + '%';
+      liveBar.style.width = (warmDone / TOTAL * 100) + '%';
       baseToks.textContent = BASE_RATE.toFixed(2);
       tunedToks.textContent = TUNED_RATE.toFixed(2);
+      liveToks.textContent = WARM_RATE.toFixed(2);
       tunedLabel.textContent = "measured 17.50 tok/s";
+      liveLabel.textContent = "warm cache · measured";
       elapsedEl.textContent = t.toFixed(1) + ' s';
-      if (baseDone >= TOTAL && tunedDone >= TOTAL) {
+      if (baseDone >= TOTAL && tunedDone >= TOTAL && warmDone >= TOTAL) {
         clearInterval(timer); timer = null; btn.disabled = false; running = false;
       }
     }, 50);
@@ -619,6 +679,7 @@ flowchart TD
   // Live version: stream real tokens from the VM into the live box only.
   // The demo panels above are untouched by this.
   async function runLive() {
+    if (!liveUnlocked) { showLocked(); return; }
     if (running) return;
     running = true;
     liveBtn.disabled = true;
