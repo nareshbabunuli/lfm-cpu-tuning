@@ -22,6 +22,16 @@
   h1 { font-size: 19px; font-weight: 600; margin: 4px 0 2px; }
   h1 .hl { color: #4ade80; }
   .sub { font-size: 13px; color: #9a9a94; margin-bottom: 22px; line-height: 1.6; }
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    color: #4ade80; border: 1px solid #2f6b45; border-radius: 999px;
+    padding: 5px 12px; margin-bottom: 14px; background: rgba(74,222,128,.06);
+  }
+  .live-badge.off { color: #9a9a94; border-color: #2a2f26; background: transparent; }
+  .live-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: pulse 1.4s infinite; }
+  .live-badge.off .dot { background: #77776f; animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
   .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 700px) { .panels { grid-template-columns: 1fr; } }
   .panel {
@@ -54,7 +64,22 @@
     padding: 10px 22px; font-weight: 700;
   }
   button:hover { background: #6ee7a0; }
+  button:disabled { opacity: .5; cursor: wait; }
   .controls .note { font-size: 12px; color: #9a9a94; }
+  .liveout {
+    border: 1px solid #2f6b45; border-radius: 10px; background: #12150f;
+    padding: 16px 18px; font-size: 13px; line-height: 1.7; color: #c9c9c2;
+    margin-bottom: 16px;
+  }
+  .liveout h3 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #4ade80; margin-bottom: 8px; }
+  .liveout .prompt { color: #9a9a94; font-size: 12px; margin-bottom: 10px; }
+  .liveout pre {
+    white-space: pre-wrap; word-wrap: break-word; font: inherit;
+    background: #0a0c0a; border: 1px solid #232823; border-radius: 8px;
+    padding: 12px 14px; min-height: 72px; color: #e8e8e6;
+  }
+  .liveout .live-meta { margin-top: 10px; font-size: 12px; color: #9a9a94; }
+  .liveout .live-meta b { color: #4ade80; font-variant-numeric: tabular-nums; }
   .rejected {
     border: 1px solid #2a2f26; border-radius: 10px; background: #12150f;
     padding: 16px 18px; font-size: 13px; line-height: 1.7; color: #c9c9c2;
@@ -78,11 +103,15 @@
   <h1>LFM3 1.7B on Oracle Cloud free tier CPU: <span class="hl">17.5 tok/s</span></h1>
   <p class="sub">Oracle Cloud free tier CPU — 2 vCPU ARM Neoverse-N1, 12 GB RAM, no GPU.
   llama.cpp commit e6443bd. 24-prompt tool-call suite, same prompts and scorer
-  every run. Press Replay to watch a 50-token reply generate at each measured speed.</p>
+  every run. Press Run live and the Tuned panel streams real tokens from the
+  model on the VM — no replay, no dummy data. The Baseline panel replays its
+  measured 12.75 tok/s for comparison.</p>
+
+  <div class="live-badge" id="live-badge"><span class="dot"></span><span id="live-badge-text">Checking live server…</span></div>
 
   <div class="panels">
     <section class="panel" id="panel-base">
-      <div class="panel-head"><h2>Baseline</h2><span class="tag">Q4_K_M</span></div>
+      <div class="panel-head"><h2>Baseline</h2><span class="tag">Q4_K_M · measured</span></div>
       <div class="quant">LFM3-1.7B · Q4_K_M · threads 2 · LONG prompt · max_tokens 120</div>
       <div class="big"><span class="num" id="base-toks">12.75</span><span class="unit">tok/s</span></div>
       <div class="tokens"><span id="base-count">0</span> / 50 tokens</div>
@@ -98,13 +127,13 @@
     </section>
 
     <section class="panel tuned" id="panel-tuned">
-      <div class="panel-head"><h2>Tuned</h2><span class="tag">QAD-Q4_0 + KleidiAI</span></div>
+      <div class="panel-head"><h2>Tuned</h2><span class="tag">QAD-Q4_0 + KleidiAI · LIVE</span></div>
       <div class="quant">LFM3-1.7B · QAD-Q4_0 · threads 2 · LONG prompt · max_tokens 120</div>
       <div class="big"><span class="num" id="tuned-toks">17.50</span><span class="unit">tok/s</span></div>
-      <div class="tokens"><span id="tuned-count">0</span> / 50 tokens</div>
+      <div class="tokens"><span id="tuned-count">0</span> / 50 tokens · <span id="tuned-live-label">measured 17.50 tok/s</span></div>
       <div class="bar"><i id="tuned-bar"></i></div>
       <div class="metrics">
-        <div class="m"><b>0.53 s</b><span>time to first token (est.)</span></div>
+        <div class="m"><b id="tuned-ttft">0.53 s</b><span>time to first token (est.)</span></div>
         <div class="m"><b>43.79 tok/s</b><span>prompt processing</span></div>
         <div class="m"><b>3.99 s</b><span>median wall time</span></div>
         <div class="m"><b>91.7%</b><span>tool accuracy (22/24)</span></div>
@@ -116,9 +145,18 @@
   </div>
 
   <div class="controls">
-    <button id="replay" type="button">▶ Replay 50-token reply</button>
-    <span class="note">Both panels start together. Baseline finishes in ~3.9 s of generation;
-    tuned finishes in ~2.9 s. Time-to-first-token is shown, not animated.</span>
+    <button id="replay" type="button">▶ Run live — 50 tokens from the VM</button>
+    <span class="note">One click = one real 50-token generation on the 2-core VM.
+    Baseline replays its measured speed while the tuned model streams live.</span>
+  </div>
+
+  <div class="liveout">
+    <h3>Live output — straight from the model</h3>
+    <p class="prompt">Prompt: “Redact the personal data in this note — ‘Hi, it’s Maria Lopez.
+    My card ends in 4417, and my phone is 07700 900123. Please confirm my
+    appointment on Friday.’ Return only the redacted note.”</p>
+    <pre id="live-text">Not run yet — press “Run live” and the model’s real reply will stream in here, token by token.</pre>
+    <div class="live-meta" id="live-status">Live server status: checking…</div>
   </div>
 
   <div class="rejected">
@@ -142,7 +180,11 @@
   <footer>
     Measured 2–3 Dec 2026 on Oracle Cloud free tier (2 vCPU ARM Neoverse-N1, 12 GB RAM).
     Model: LFM3-1.7B QAD-Q4_0 / Q4_K_M, llama.cpp e6443bd. Full tables, configs and
-    per-run detail: <a href="results/benchmarks.md">results/benchmarks.md</a>.
+    per-run detail: <a href="results/benchmarks.md">results/benchmarks.md</a>.<br>
+    Live demo: the Tuned panel streams from a llama-server on the same VM via a
+    Cloudflare quick tunnel (<a href="https://defining-mhz-decisions-sublime.trycloudflare.com/health">defining-mhz-decisions-sublime.trycloudflare.com</a>).
+    The tunnel URL is ephemeral and unauthenticated — if it is down, the page falls
+    back to the measured replay. No token or password is used anywhere on this page.
     Copyright (c) 2026 Naresh Babu Nuli — MIT License.
   </footer>
 
@@ -151,39 +193,163 @@
 (function () {
   var TOTAL = 50;
   var BASE_RATE = 12.75, TUNED_RATE = 17.50;
+  var LIVE_URL = "https://defining-mhz-decisions-sublime.trycloudflare.com";
+  var PROMPT = "Redact the personal data in this note — 'Hi, it's Maria Lopez. My card ends in 4417, and my phone is 07700 900123. Please confirm my appointment on Friday.' Return only the redacted note.";
   var baseCount = document.getElementById('base-count'),
       tunedCount = document.getElementById('tuned-count'),
       baseBar = document.getElementById('base-bar'),
       tunedBar = document.getElementById('tuned-bar'),
       baseToks = document.getElementById('base-toks'),
       tunedToks = document.getElementById('tuned-toks'),
+      tunedLabel = document.getElementById('tuned-live-label'),
+      tunedTtft = document.getElementById('tuned-ttft'),
       elapsedEl = document.getElementById('elapsed'),
-      btn = document.getElementById('replay');
-  var timer = null, start = null;
+      btn = document.getElementById('replay'),
+      liveText = document.getElementById('live-text'),
+      liveStatus = document.getElementById('live-status'),
+      badge = document.getElementById('live-badge'),
+      badgeText = document.getElementById('live-badge-text');
+  var timer = null, start = null, running = false;
 
-  function render(t) {
-    var baseDone = Math.min(TOTAL, t * BASE_RATE),
-        tunedDone = Math.min(TOTAL, t * TUNED_RATE);
-    baseCount.textContent = Math.floor(baseDone);
-    tunedCount.textContent = Math.floor(tunedDone);
-    baseBar.style.width = (baseDone / TOTAL * 100) + '%';
-    tunedBar.style.width = (tunedDone / TOTAL * 100) + '%';
-    baseToks.textContent = (baseDone >= TOTAL ? BASE_RATE : BASE_RATE).toFixed(2);
-    tunedToks.textContent = (tunedDone >= TOTAL ? TUNED_RATE : TUNED_RATE).toFixed(2);
-    elapsedEl.textContent = t.toFixed(1) + ' s';
-    return baseDone >= TOTAL && tunedDone >= TOTAL;
+  function setBadge(live) {
+    badge.classList.toggle('off', !live);
+    badgeText.textContent = live
+      ? "● LIVE — streaming from the Oracle VM"
+      : "○ Live server unavailable — measured replay";
   }
-  function replay() {
+  function setStatus(html) { liveStatus.innerHTML = html; }
+
+  // Health check on load (best effort; a failed check just means fallback).
+  (function health() {
+    var ctl = new AbortController();
+    var to = setTimeout(function () { ctl.abort(); }, 5000);
+    fetch(LIVE_URL + "/health", { signal: ctl.signal, cache: "no-store" })
+      .then(function (r) { clearTimeout(to); setBadge(r.ok); setStatus(r.ok
+        ? "Live server status: <b>online</b> — press “Run live” to stream 50 real tokens."
+        : "Live server status: <b>unreachable</b> — Replay will fall back to the measured replay."); })
+      .catch(function () { clearTimeout(to); setBadge(false); setStatus("Live server status: <b>unreachable</b> — Replay will fall back to the measured replay."); });
+  })();
+
+  function resetPanels() {
+    baseCount.textContent = "0"; tunedCount.textContent = "0";
+    baseBar.style.width = "0%"; tunedBar.style.width = "0%";
+    elapsedEl.textContent = "0.0 s";
+  }
+
+  // Measured replay (fallback when the live server cannot be reached).
+  function replayMeasured() {
+    setStatus("Live server unreachable — showing <b>measured replay</b> (Baseline 12.75, Tuned 17.50 tok/s).");
+    setBadge(false);
     if (timer) clearInterval(timer);
     start = Date.now();
     btn.disabled = true;
     timer = setInterval(function () {
       var t = (Date.now() - start) / 1000;
-      if (render(t)) { clearInterval(timer); timer = null; btn.disabled = false; }
+      var baseDone = Math.min(TOTAL, t * BASE_RATE),
+          tunedDone = Math.min(TOTAL, t * TUNED_RATE);
+      baseCount.textContent = Math.floor(baseDone);
+      tunedCount.textContent = Math.floor(tunedDone);
+      baseBar.style.width = (baseDone / TOTAL * 100) + '%';
+      tunedBar.style.width = (tunedDone / TOTAL * 100) + '%';
+      baseToks.textContent = BASE_RATE.toFixed(2);
+      tunedToks.textContent = TUNED_RATE.toFixed(2);
+      tunedLabel.textContent = "measured 17.50 tok/s";
+      elapsedEl.textContent = t.toFixed(1) + ' s';
+      if (baseDone >= TOTAL && tunedDone >= TOTAL) {
+        clearInterval(timer); timer = null; btn.disabled = false; running = false;
+      }
     }, 50);
   }
-  btn.addEventListener('click', replay);
-  render(0);
+
+  // Live run: stream real tokens from the VM, baseline replays measured speed.
+  async function runLive() {
+    if (running) return;
+    running = true;
+    btn.disabled = true;
+    resetPanels();
+    liveText.textContent = "";
+    tunedToks.textContent = "—";
+    tunedLabel.textContent = "streaming live…";
+    setStatus("Connecting to the live model on the VM…");
+    start = Date.now();
+    var firstTokenAt = null, tokens = 0, done = false;
+    // Baseline measured replay runs alongside the live stream.
+    var baseTimer = setInterval(function () {
+      var t = (Date.now() - start) / 1000;
+      var baseDone = Math.min(TOTAL, t * BASE_RATE);
+      baseCount.textContent = Math.floor(baseDone);
+      baseBar.style.width = (baseDone / TOTAL * 100) + '%';
+      baseToks.textContent = BASE_RATE.toFixed(2);
+      elapsedEl.textContent = t.toFixed(1) + ' s';
+      if (done && baseDone >= TOTAL) clearInterval(baseTimer);
+    }, 50);
+    try {
+      var res = await fetch(LIVE_URL + "/completion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: PROMPT, n_predict: TOTAL, temperature: 0.1, stream: true, cache_prompt: true })
+      });
+      if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
+      setBadge(true);
+      var reader = res.body.getReader();
+      var decoder = new TextDecoder();
+      var buf = "";
+      while (true) {
+        var chunk = await reader.read();
+        if (chunk.done) break;
+        buf += decoder.decode(chunk.value, { stream: true });
+        var lines = buf.split("\n");
+        buf = lines.pop();
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i].trim();
+          if (line.indexOf("data:") !== 0) continue;
+          var data;
+          try { data = JSON.parse(line.slice(5)); } catch (e) { continue; }
+          if (data.content) {
+            if (firstTokenAt === null) {
+              firstTokenAt = Date.now();
+              var ttft = ((firstTokenAt - start) / 1000).toFixed(2);
+              tunedTtft.textContent = ttft + " s";
+              tunedTtft.nextElementSibling.textContent = "time to first token (live)";
+              setStatus("Streaming live from the VM…");
+            }
+            tokens += 1;
+            liveText.textContent += data.content;
+            tunedCount.textContent = tokens;
+            tunedBar.style.width = (Math.min(tokens, TOTAL) / TOTAL * 100) + '%';
+            var liveRate = tokens / Math.max((Date.now() - firstTokenAt) / 1000, 0.01);
+            tunedToks.textContent = liveRate.toFixed(2);
+            tunedLabel.textContent = "live this run";
+            elapsedEl.textContent = ((Date.now() - start) / 1000).toFixed(1) + ' s';
+          }
+          if (data.tokens_predicted) tokens = data.tokens_predicted;
+          if (data.stop) { done = true; }
+        }
+      }
+      done = true;
+      var totalS = (Date.now() - start) / 1000;
+      var genS = firstTokenAt ? Math.max((Date.now() - firstTokenAt) / 1000, 0.01) : totalS;
+      var finalRate = tokens / genS;
+      tunedToks.textContent = finalRate.toFixed(2);
+      tunedCount.textContent = tokens;
+      tunedBar.style.width = "100%";
+      elapsedEl.textContent = totalS.toFixed(1) + ' s';
+      setStatus("Live run finished: <b>" + tokens + " real tokens</b> in " + totalS.toFixed(2) +
+        " s — <b>" + finalRate.toFixed(2) + " tok/s</b> live (measured range for this config: 17.2–17.5 tok/s).");
+    } catch (e) {
+      clearInterval(baseTimer);
+      replayMeasured();
+      return;
+    }
+    // Let the baseline finish its measured replay, then re-enable.
+    var wait = setInterval(function () {
+      var t = (Date.now() - start) / 1000;
+      if (t * BASE_RATE >= TOTAL) { clearInterval(wait); clearInterval(baseTimer); btn.disabled = false; running = false; }
+    }, 100);
+  }
+
+  btn.addEventListener('click', runLive);
+  resetPanels();
 })();
 </script>
 </body>
